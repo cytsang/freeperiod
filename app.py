@@ -194,7 +194,7 @@ try:
             row = df[df[teacher_col] == t_name].iloc[0]
             return target_class.upper() in [str(v).strip().upper() for v in row.values[1:]]
 
-        tab1, tab2 = st.tabs(["🔍 eMeet「Call會快」", "🔄 eSwap「調堂易」"])
+        tab1, tab2, tab3 = st.tabs(["🔍 eMeet「Call會快」", "🔄 eSwap「調堂易」", "🕒 eFree「啥堂吉」"])
 
         with tab1:
             st.header("Find Common Free Lessons")
@@ -272,5 +272,40 @@ try:
                             doc_bytes = generate_formal_docx(my_name, sel_p, target_class, s_day, s_per, r_day, r_per, reason)
                             st.download_button("⬇️ Download Lesson Exchange Slip", doc_bytes, f"Swap_{target_class}_{my_name}.docx")
                     else: st.warning("No partners found.")
+
+        # 4. eFree — Find Available Teachers
+        with tab3:
+            st.header("Find Available Teachers")
+            fc1, fc2 = st.columns(2)
+            with fc1:
+                free_day = st.selectbox("Day of cycle", available_days, key="efree_day")
+            with fc2:
+                free_periods = list(df[free_day].columns) if free_day in available_days else []
+                free_period = st.selectbox("Period", free_periods, key="efree_period")
+
+            free_dis = st.text_input("Disregard (e.g. 6*, CLP)", key="efree_disregard")
+            free_dis_l = [x.strip() for x in free_dis.split(",") if x.strip()]
+
+            free_pool = st.multiselect("Pool of teachers concerned", teachers, key="efree_pool")
+            st.caption("Leave blank to search all teachers.")
+
+            if free_day in available_days and free_period in free_periods:
+                free_candidates = df[df[teacher_col].isin(free_pool if free_pool else teachers)]
+                free_names = sorted({
+                    row[teacher_col] for _, row in free_candidates.iterrows()
+                    if is_free(row[(free_day, free_period)], free_dis_l)
+                })
+
+                st.divider()
+                st.subheader(f"Available Teachers — {free_day}, P{str(free_period).lstrip('P')}")
+                if free_names:
+                    st.success(f"{len(free_names)} available teacher(s) found.")
+                    free_results = pd.DataFrame({
+                        "No.": range(1, len(free_names) + 1),
+                        "Teacher": free_names
+                    }).set_index("No.")
+                    st.table(free_results)
+                else:
+                    st.warning("No available teachers found.")
 except Exception as e:
     st.error(f"Error: {e}")
